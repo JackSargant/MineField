@@ -229,7 +229,7 @@ function IntroScreen({ onStart, onArmory }) {
           background: 'rgba(245,208,0,0.03)', marginBottom: 22,
         }}>
           <div style={{ color: C.hazard, marginBottom: 6, letterSpacing: 2 }}>// BRIEFING</div>
-          ▸ Roll 1–3. Move that many.<br/>
+          ▸ Roll 1–6. Move that many.<br/>
           ▸ Tile is face-down. Surprise.<br/>
           ▸ Mines bite. Roulette gambles.<br/>
           ▸ Reach FINISH. Survive.

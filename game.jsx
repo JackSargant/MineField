@@ -80,6 +80,50 @@ function snakeCoord(i, cols) {
   return { col, row };
 }
 
+// ─── PROMPT DRAWING ───────────────────────────────────────────
+// Draws like a shuffled deck: no card repeats until its category runs out.
+// `seen` maps kind → keys already drawn, and is updated in place.
+function drawPrompt(kind, pools, seen) {
+  const has = (k) => Array.isArray(pools[k]) && pools[k].length > 0;
+  // Armory can empty a category, so borrow from another one
+  const from = has(kind) ? kind : ['drink', 'dare', 'hotseat', 'rule', 'safe'].find(has);
+  if (!from) {
+    return { kind: 'safe', prompt: { title: 'ALL CLEAR', body: 'The Armory is empty. Nothing happens.' } };
+  }
+  const key = (p) => `${p.title}|${p.body}`;
+  const pool = pools[from];
+  let drawn = seen[from] || [];
+  let left = pool.filter(p => !drawn.includes(key(p)));
+  if (left.length === 0) {
+    // reshuffle, keeping the last card out so it can't come up twice in a row
+    drawn = drawn.slice(-1);
+    left = pool.filter(p => !drawn.includes(key(p)));
+    if (left.length === 0) left = pool;
+  }
+  const prompt = left[Math.floor(Math.random() * left.length)];
+  seen[from] = [...drawn, key(prompt)];
+  return { kind: from, prompt };
+}
+
+// ─── SESSION SAVE ─────────────────────────────────────────────
+// Keeps the roster and any game in progress across a page refresh.
+const SESSION_KEY = 'minefield.session.v1';
+
+function loadSession() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SESSION_KEY));
+    if (!s || !Array.isArray(s.players) || s.players.length === 0) return null;
+    const playable = Array.isArray(s.board) && s.board.length > 1 && !!s.players[s.turn];
+    if (s.screen === 'game' && !playable) s.screen = 'intro';
+    if (s.screen === 'win' && !s.winner) s.screen = 'intro';
+    return s;
+  } catch (e) { return null; }
+}
+
+function saveSession(session) {
+  try { localStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch (e) {}
+}
+
 // ═════════════════════════════════════════════════════════════
 // ROOT APP
 // ═════════════════════════════════════════════════════════════
@@ -90,17 +134,20 @@ function App() {
     "intensity": "spicy",
     "mineFlash": true
   }/*EDITMODE-END*/;
-  const [t, setTweak] = useTweaks(tweakDefaults);
+  const [saved] = useState(loadSession);
+  const [t, setTweak] = useTweaks({ ...tweakDefaults, ...(saved?.config || {}) });
 
-  const [screen, setScreen] = useState('intro'); // intro | setup | armory | game | win
-  const [players, setPlayers] = useState([
+  const [screen, setScreen] = useState(saved?.screen || 'intro'); // intro | setup | armory | game | win
+  const [players, setPlayers] = useState(saved?.players || [
     { name: 'KAI',    color: PLAYER_COLORS[0], pos: 0, drinks: 0 },
     { name: 'JESS',   color: PLAYER_COLORS[1], pos: 0, drinks: 0 },
     { name: 'OMAR',   color: PLAYER_COLORS[2], pos: 0, drinks: 0 },
   ]);
-  const [board, setBoard] = useState(() => generateBoard(28, 42));
-  const [turn, setTurn] = useState(0);
-  const [winner, setWinner] = useState(null);
+  const [board, setBoard] = useState(() => saved?.board || generateBoard(28, 42));
+  const [turn, setTurn] = useState(saved?.turn || 0);
+  const [winner, setWinner] = useState(saved?.winner || null);
+  const seenPrompts = useRef(saved?.seen || {});
+  const resumeReveal = useRef(saved?.reveal || null); // card that was open before a refresh
   const [prompts, setPromptsState] = useState(() => {
     const loaded = loadPrompts();
     window.MINEFIELD_PROMPTS = loaded; // ensure live pool ready before first game
@@ -108,11 +155,23 @@ function App() {
   });
   const setPrompts = (p) => { savePrompts(p); setPromptsState(p); };
 
+  const persist = (extra) => saveSession({
+    players, seen: seenPrompts.current,
+    config: { boardLength: t.boardLength, boardCols: t.boardCols },
+    ...extra,
+  });
+  // GameScreen saves games itself, between moves
+  useEffect(() => {
+    if (screen === 'game') return;
+    persist(screen === 'win' ? { screen, winner } : { screen: 'intro' });
+  }, [screen, players, winner, t.boardLength, t.boardCols]);
+
   const startGame = (newPlayers) => {
     setPlayers(newPlayers.map(p => ({ ...p, pos: 0, drinks: 0 })));
     setBoard(generateBoard(t.boardLength, Math.floor(Math.random() * 999999)));
-    setTurn(0);
+    setTurn(Math.floor(Math.random() * newPlayers.length)); // going first is a big edge, so draw for it
     setWinner(null);
+    resumeReveal.current = null;
     setScreen('game');
   };
 
@@ -144,6 +203,9 @@ function App() {
             turn={turn} setTurn={setTurn}
             cols={t.boardCols}
             mineFlash={t.mineFlash}
+            initialReveal={resumeReveal.current}
+            onDraw={(kind) => drawPrompt(kind, window.MINEFIELD_PROMPTS, seenPrompts.current)}
+            onSettled={(reveal) => persist({ screen: 'game', board, turn, reveal })}
             onWin={(p) => { setWinner(p); setScreen('win'); }}
             onQuit={() => setScreen('intro')}
           />
