@@ -13,6 +13,10 @@ function GameScreen({ players, setPlayers, board, setBoard, turn, setTurn, cols,
 
   const current = players[turn];
 
+  // Quitting mid-move leaves timers running, so they check this first
+  const alive = useR2(true);
+  useE2(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+
   // Save between moves only, so a refresh mid-move goes back to before the roll
   useE2(() => {
     if (!rolling && !moving) onSettled(reveal);
@@ -36,11 +40,13 @@ function GameScreen({ players, setPlayers, board, setBoard, turn, setTurn, cols,
   };
 
   const doMove = (steps) => {
+    if (!alive.current) return;
     setMoving(true);
     const start = current.pos;
     const end = Math.min(start + steps, board.length - 1);
     let i = start;
     const tick = () => {
+      if (!alive.current) return;
       i++;
       setPlayers(ps => ps.map((p, idx) => idx === turn ? { ...p, pos: i } : p));
       if (i < end) setTimeout(tick, 240);
@@ -50,9 +56,10 @@ function GameScreen({ players, setPlayers, board, setBoard, turn, setTurn, cols,
   };
 
   const onLand = (idx) => {
+    if (!alive.current) return;
     if (idx === board.length - 1) {
       // WIN
-      setTimeout(() => onWin(current), 300);
+      setTimeout(() => alive.current && onWin(current), 300);
       return;
     }
     setMoving(false);
@@ -71,16 +78,7 @@ function GameScreen({ players, setPlayers, board, setBoard, turn, setTurn, cols,
   };
 
   const closeReveal = (drinkCount = 0, victimIdx = turn) => {
-    // Support multi-victim payload: closeReveal({ drinks: [{idx, n}, ...] })
-    if (drinkCount && typeof drinkCount === 'object' && Array.isArray(drinkCount.drinks)) {
-      const drinks = drinkCount.drinks;
-      setPlayers(ps => ps.map((p, idx) => {
-        const hit = drinks.find(d => d.idx === idx);
-        return hit ? { ...p, drinks: p.drinks + hit.n } : p;
-      }));
-    } else if (typeof drinkCount === 'number' && drinkCount > 0) {
-      setPlayers(ps => ps.map((p, idx) => idx === victimIdx ? { ...p, drinks: p.drinks + drinkCount } : p));
-    }
+    setPlayers(ps => addDrinks(ps, toDrinkList(drinkCount, victimIdx)));
     setReveal(null);
     setDice(null);
     setTurn((turn + 1) % players.length);
@@ -328,7 +326,7 @@ function Tile({ tile, index, total, size, occupants, currentIdx }) {
   } else {
     // some prompt
     bg = '#1a1605'; border = C.hazard;
-    const map = { drink: '🥃', dare: '!', hotseat: '☼', rule: '§', safe: '✓' };
+    const map = { drink: '🥃', dare: '!', hotseat: '☼', rule: '§', minigame: '🎯', safe: '✓' };
     glyph = map[tile.kind] || '◆';
     glyphColor = C.hazard;
   }
@@ -526,6 +524,7 @@ function PromptReveal({ data, players, turn, onClose }) {
     dare:    { label: 'DARE',      color: C.hazard, icon: '!' },
     hotseat: { label: 'HOT SEAT',  color: C.hazard, icon: '☼' },
     rule:    { label: 'NEW RULE',  color: C.hazard, icon: '§' },
+    minigame: { label: 'PUB GAME', color: C.hazard, icon: '🎯' },
     safe:    { label: 'SAFE',      color: C.olive,  icon: '✓' },
   }[kind] || { label: 'PROMPT', color: C.hazard, icon: '◆' };
 
@@ -666,13 +665,13 @@ function MineReveal({ player, onClose, flash }) {
 // ─── ROULETTE ──────────────────────────────────────────────────
 // Each player picks a hidden slot in turn (passing the phone).
 // One slot is the BOMB. All reveal at the end.
-function RouletteReveal({ players, starter, onClose }) {
+function RouletteReveal({ players, starter, onClose, skipIntro }) {
   const N = players.length;
   const [bombSlot] = useS2(() => Math.floor(Math.random() * N));
   // picks[playerIdx] = slotIdx, or undefined
   const [picks, setPicks] = useS2({});
   const [turnIdx, setTurnIdx] = useS2(0); // 0..N-1 within roulette order
-  const [phase, setPhase] = useS2('intro'); // intro | handoff | pick | reveal
+  const [phase, setPhase] = useS2(skipIntro ? 'handoff' : 'intro'); // intro | handoff | pick | reveal
   const order = useM2(() => {
     // start with the player who triggered, then around the table
     return Array.from({ length: N }, (_, i) => (starter + i) % N);
@@ -887,4 +886,4 @@ function RouletteReveal({ players, starter, onClose }) {
   );
 }
 
-Object.assign(window, { GameScreen });
+Object.assign(window, { GameScreen, RouletteReveal, Overlay });

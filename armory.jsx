@@ -6,6 +6,7 @@ const ARMORY_KINDS = [
   { key: 'dare',    label: 'DARE',     color: '#f5d000', icon: '!',  sub: 'do the thing' },
   { key: 'hotseat', label: 'HOT SEAT', color: '#f5d000', icon: '☼',  sub: 'spotlight on you' },
   { key: 'rule',    label: 'RULE',     color: '#f5d000', icon: '§',  sub: 'sticky table laws' },
+  { key: 'minigame', label: 'PUB GAME', color: '#f5d000', icon: '🎯', sub: 'whole table plays' },
   { key: 'safe',    label: 'SAFE',     color: '#7d8a4a', icon: '✓',  sub: 'rare mercy' },
 ];
 
