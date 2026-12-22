@@ -14,6 +14,7 @@ const C = {
   dangerDim: '#7a1a14',
   olive:     '#7d8a4a',
   fg:        '#f4ede0',
+  mute:      '#a8a18c', // readable secondary text
   dim:       '#6b6657',
   dim2:      '#3d3a32',
 };
@@ -31,7 +32,26 @@ const PLAYER_COLORS = [
   '#ff8d2a', // orange
   '#ff6fa3', // pink
   '#e8e3d4', // off-white
+  '#1fd1b2', // teal
+  '#6a6cff', // indigo
+  '#b0764c', // brown
+  '#8fa3b5', // steel
 ];
+const MAX_PLAYERS = PLAYER_COLORS.length;
+
+// ─── DRINKS ───────────────────────────────────────────────────
+// Games report drinks as (count, playerIdx) or ({ drinks: [{ idx, n }] })
+function toDrinkList(count, playerIdx) {
+  if (count && Array.isArray(count.drinks)) return count.drinks;
+  return typeof count === 'number' && count > 0 ? [{ idx: playerIdx, n: count }] : [];
+}
+// `drinks` is this Minefield game, `total` is the whole night
+function addDrinks(players, list) {
+  return players.map((p, idx) => {
+    const hit = list.find(d => d.idx === idx);
+    return hit ? { ...p, drinks: (p.drinks || 0) + hit.n, total: (p.total || 0) + hit.n } : p;
+  });
+}
 
 // ─── TILE GENERATION ──────────────────────────────────────────
 // Tile types: prompt-drink, prompt-dare, prompt-hotseat, prompt-rule, prompt-safe, mine, roulette
@@ -39,8 +59,9 @@ function generateBoard(length, seed) {
   // Weighted distribution. Always START at 0, FINISH at length-1.
   // Sprinkle: ~35% mine, ~18% roulette, ~47% prompts/safe
   const weights = [
-    ['drink',     22],
-    ['dare',      12],
+    ['drink',     18],
+    ['dare',      8],
+    ['minigame',  8],
     ['hotseat',   6],
     ['rule',      4],
     ['safe',      3],
@@ -80,6 +101,53 @@ function snakeCoord(i, cols) {
   return { col, row };
 }
 
+// ─── PROMPT DRAWING ───────────────────────────────────────────
+// Draws like a shuffled deck: no card repeats until its category runs out.
+// `seen` maps kind → keys already drawn, and is updated in place.
+function drawPrompt(kind, pools, seen) {
+  const has = (k) => Array.isArray(pools[k]) && pools[k].length > 0;
+  // Armory can empty a category, so borrow from another one
+  const from = has(kind) ? kind : ['drink', 'dare', 'minigame', 'hotseat', 'rule', 'safe'].find(has);
+  if (!from) {
+    return { kind: 'safe', prompt: { title: 'ALL CLEAR', body: 'The Armory is empty. Nothing happens.' } };
+  }
+  const key = (p) => `${p.title}|${p.body}`;
+  const pool = pools[from];
+  let drawn = seen[from] || [];
+  let left = pool.filter(p => !drawn.includes(key(p)));
+  if (left.length === 0) {
+    // reshuffle, keeping the last card out so it can't come up twice in a row
+    drawn = drawn.slice(-1);
+    left = pool.filter(p => !drawn.includes(key(p)));
+    if (left.length === 0) left = pool;
+  }
+  const prompt = left[Math.floor(Math.random() * left.length)];
+  seen[from] = [...drawn, key(prompt)];
+  return { kind: from, prompt };
+}
+
+// ─── SESSION SAVE ─────────────────────────────────────────────
+// Keeps the roster and any game in progress across a page refresh.
+const SESSION_KEY = 'minefield.session.v1';
+
+function loadSession() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SESSION_KEY));
+    if (!s || !Array.isArray(s.players) || s.players.length === 0) return null;
+    s.players = s.players.map(p => ({ ...p, total: p.total || 0 }));
+    const playable = Array.isArray(s.board) && s.board.length > 1 && !!s.players[s.turn];
+    if (s.screen === 'game' && !playable) s.screen = 'home';
+    if (s.screen === 'win' && !s.winner) s.screen = 'home';
+    if (s.screen === 'play' && !GAMES.some(g => g.id === s.gameId)) s.screen = 'home';
+    if (!['game', 'win', 'play'].includes(s.screen)) s.screen = 'home';
+    return s;
+  } catch (e) { return null; }
+}
+
+function saveSession(session) {
+  try { localStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch (e) {}
+}
+
 // ═════════════════════════════════════════════════════════════
 // ROOT APP
 // ═════════════════════════════════════════════════════════════
@@ -90,17 +158,17 @@ function App() {
     "intensity": "spicy",
     "mineFlash": true
   }/*EDITMODE-END*/;
-  const [t, setTweak] = useTweaks(tweakDefaults);
+  const [saved] = useState(loadSession);
+  const [t, setTweak] = useTweaks({ ...tweakDefaults, ...(saved?.config || {}) });
 
-  const [screen, setScreen] = useState('intro'); // intro | setup | armory | game | win
-  const [players, setPlayers] = useState([
-    { name: 'KAI',    color: PLAYER_COLORS[0], pos: 0, drinks: 0 },
-    { name: 'JESS',   color: PLAYER_COLORS[1], pos: 0, drinks: 0 },
-    { name: 'OMAR',   color: PLAYER_COLORS[2], pos: 0, drinks: 0 },
-  ]);
-  const [board, setBoard] = useState(() => generateBoard(28, 42));
-  const [turn, setTurn] = useState(0);
-  const [winner, setWinner] = useState(null);
+  const [screen, setScreen] = useState(saved?.screen || 'home'); // home | group | play | intro | setup | armory | game | win
+  const [gameId, setGameId] = useState(saved?.gameId || null); // quick game being played, or waiting on the group
+  const [players, setPlayers] = useState(saved?.players || []);
+  const [board, setBoard] = useState(() => saved?.board || generateBoard(28, 42));
+  const [turn, setTurn] = useState(saved?.turn || 0);
+  const [winner, setWinner] = useState(saved?.winner || null);
+  const seenPrompts = useRef(saved?.seen || {});
+  const resumeReveal = useRef(saved?.reveal || null); // card that was open before a refresh
   const [prompts, setPromptsState] = useState(() => {
     const loaded = loadPrompts();
     window.MINEFIELD_PROMPTS = loaded; // ensure live pool ready before first game
@@ -108,11 +176,36 @@ function App() {
   });
   const setPrompts = (p) => { savePrompts(p); setPromptsState(p); };
 
+  const persist = (extra) => saveSession({
+    players, seen: seenPrompts.current,
+    config: { boardLength: t.boardLength, boardCols: t.boardCols },
+    ...extra,
+  });
+  // GameScreen saves games itself, between moves
+  useEffect(() => {
+    if (screen === 'game') return;
+    persist(screen === 'win' ? { screen, winner } : screen === 'play' ? { screen, gameId } : { screen: 'home' });
+  }, [screen, gameId, players, winner, t.boardLength, t.boardCols]);
+
+  const openGame = (id) => {
+    setGameId(id);
+    const game = GAMES.find(g => g.id === id);
+    if (!gameFits(game, players.length)) setScreen('group');
+    else setScreen(id === 'minefield' ? 'intro' : 'play');
+  };
+  const saveGroup = (group) => {
+    setPlayers(group);
+    const game = GAMES.find(g => g.id === gameId); // set if they tapped a game before adding names
+    if (!game || !gameFits(game, group.length)) setScreen('home');
+    else setScreen(gameId === 'minefield' ? 'intro' : 'play');
+  };
+
   const startGame = (newPlayers) => {
     setPlayers(newPlayers.map(p => ({ ...p, pos: 0, drinks: 0 })));
     setBoard(generateBoard(t.boardLength, Math.floor(Math.random() * 999999)));
-    setTurn(0);
+    setTurn(Math.floor(Math.random() * newPlayers.length)); // going first is a big edge, so draw for it
     setWinner(null);
+    resumeReveal.current = null;
     setScreen('game');
   };
 
@@ -124,12 +217,24 @@ function App() {
       display: 'flex', justifyContent: 'center',
     }}>
       <div style={{ position: 'relative', width: '100%', maxWidth: 480, height: '100%', overflow: 'hidden' }}>
-        {screen === 'intro' && <IntroScreen onStart={() => setScreen('setup')} onArmory={() => setScreen('armory')} />}
+        {screen === 'home' && (
+          <HubScreen players={players} onPlay={openGame}
+            onEditGroup={() => { setGameId(null); setScreen('group'); }} />
+        )}
+        {screen === 'group' && (
+          <SetupScreen initial={players} onBack={() => setScreen('home')} onStart={saveGroup} />
+        )}
+        {screen === 'play' && (
+          <PlayScreen gameId={gameId} players={players} setPlayers={setPlayers}
+            onDraw={(kind, pool) => drawPrompt(kind, { [kind]: pool }, seenPrompts.current).prompt}
+            onExit={() => setScreen('home')} />
+        )}
+        {screen === 'intro' && <IntroScreen onHome={() => setScreen('home')} onStart={() => setScreen('setup')} onArmory={() => setScreen('armory')} />}
         {screen === 'armory' && (
           <ArmoryScreen prompts={prompts} setPrompts={setPrompts} onBack={() => setScreen('intro')} />
         )}
         {screen === 'setup' && (
-          <SetupScreen
+          <SetupScreen board
             initial={players}
             tweaks={t}
             setTweak={setTweak}
@@ -144,14 +249,17 @@ function App() {
             turn={turn} setTurn={setTurn}
             cols={t.boardCols}
             mineFlash={t.mineFlash}
+            initialReveal={resumeReveal.current}
+            onDraw={(kind) => drawPrompt(kind, window.MINEFIELD_PROMPTS, seenPrompts.current)}
+            onSettled={(reveal) => persist({ screen: 'game', board, turn, reveal })}
             onWin={(p) => { setWinner(p); setScreen('win'); }}
-            onQuit={() => setScreen('intro')}
+            onQuit={() => setScreen('home')}
           />
         )}
         {screen === 'win' && (
           <WinScreen winner={winner} players={players}
             onAgain={() => setScreen('setup')}
-            onHome={() => setScreen('intro')} />
+            onHome={() => setScreen('home')} />
         )}
       </div>
     </div>
@@ -240,7 +348,7 @@ function Crosshair({ size = 14, color = C.hazard }) {
 
 // Export to window for sibling scripts
 Object.assign(window, {
-  App, C, FONT_DISPLAY, FONT_MONO, PLAYER_COLORS,
+  App, C, FONT_DISPLAY, FONT_MONO, PLAYER_COLORS, MAX_PLAYERS, toDrinkList, addDrinks,
   HazardStripes, StencilButton, Tag, Crosshair,
   generateBoard, snakeCoord,
 });

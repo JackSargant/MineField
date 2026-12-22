@@ -6,10 +6,29 @@ const ARMORY_KINDS = [
   { key: 'dare',    label: 'DARE',     color: '#f5d000', icon: '!',  sub: 'do the thing' },
   { key: 'hotseat', label: 'HOT SEAT', color: '#f5d000', icon: '☼',  sub: 'spotlight on you' },
   { key: 'rule',    label: 'RULE',     color: '#f5d000', icon: '§',  sub: 'sticky table laws' },
+  { key: 'minigame', label: 'PUB GAME', color: '#f5d000', icon: '🎯', sub: 'whole table plays' },
   { key: 'safe',    label: 'SAFE',     color: '#7d8a4a', icon: '✓',  sub: 'rare mercy' },
 ];
 
 const ARMORY_STORAGE_KEY = 'minefield.prompts.v1';
+
+// Bring a player's saved prompts up to date with a new prompts.js: take the new
+// defaults, but keep prompts they wrote and leave out ones they deleted or edited.
+// `base` is the default set they were editing; saves from before it was recorded
+// don't have one, so everything they had is kept.
+function mergePrompts(stored, base, defaults) {
+  const same = (a, b) => a.title === b.title && a.body === b.body;
+  const out = {};
+  ARMORY_KINDS.forEach(({ key }) => {
+    const fresh = defaults[key] || [];
+    if (!Array.isArray(stored[key])) { out[key] = fresh.map(p => ({ ...p })); return; }
+    const old = (base && base[key]) || [];
+    const removed = old.filter(b => !stored[key].some(p => same(p, b)));
+    const custom = stored[key].filter(p => !old.some(b => same(p, b)) && !fresh.some(d => same(p, d)));
+    out[key] = [...fresh.filter(d => !removed.some(r => r.title === d.title)).map(p => ({ ...p })), ...custom];
+  });
+  return out;
+}
 
 // Load prompts from storage, fall back to defaults baked into prompts.js
 function loadPrompts() {
@@ -19,15 +38,17 @@ function loadPrompts() {
       const parsed = JSON.parse(raw);
       const currentVersion = window.MINEFIELD_DEFAULT_PROMPTS._version || 1;
       const storedVersion  = parsed._version || 1;
-      // Bust cache when prompts.js has been updated
+      // prompts.js has been updated since this was saved
       if (storedVersion !== currentVersion) {
-        localStorage.removeItem(ARMORY_STORAGE_KEY);
-        return JSON.parse(JSON.stringify(window.MINEFIELD_DEFAULT_PROMPTS));
+        const merged = mergePrompts(parsed, parsed._base, window.MINEFIELD_DEFAULT_PROMPTS);
+        savePrompts(merged);
+        return merged;
       }
       const out = {};
       ARMORY_KINDS.forEach(({ key }) => {
         out[key] = Array.isArray(parsed[key]) ? parsed[key] : (window.MINEFIELD_DEFAULT_PROMPTS[key] || []);
       });
+      if (!parsed._base) savePrompts(out); // older save: record its defaults for the next update
       return out;
     }
   } catch (e) { /* fall through */ }
@@ -37,7 +58,9 @@ function loadPrompts() {
 function savePrompts(prompts) {
   try {
     const version = window.MINEFIELD_DEFAULT_PROMPTS._version || 1;
-    localStorage.setItem(ARMORY_STORAGE_KEY, JSON.stringify({ ...prompts, _version: version }));
+    localStorage.setItem(ARMORY_STORAGE_KEY, JSON.stringify({
+      ...prompts, _version: version, _base: window.MINEFIELD_DEFAULT_PROMPTS,
+    }));
   } catch (e) {}
   window.MINEFIELD_PROMPTS = prompts;
 }

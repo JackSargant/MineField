@@ -165,7 +165,7 @@ function MineDefuserAnimation() {
   );
 }
 
-function IntroScreen({ onStart, onArmory }) {
+function IntroScreen({ onHome, onStart, onArmory }) {
   const [armed, setArmed] = useS1(false);
   useE1(() => { const t = setTimeout(() => setArmed(true), 700); return () => clearTimeout(t); }, []);
 
@@ -193,7 +193,10 @@ function IntroScreen({ onStart, onArmory }) {
         display: 'flex', justifyContent: 'space-between', alignItems: 'center',
         padding: '4px 22px 0', fontFamily: FONT_MONO, fontSize: 10, color: C.dim, letterSpacing: 1.5,
       }}>
-        <span>◉ REC · 21:47:03</span>
+        <button onClick={onHome} style={{
+          background: 'none', border: 'none', color: C.fg, fontFamily: FONT_MONO, fontSize: 13,
+          padding: '8px 8px 8px 0', cursor: 'pointer',
+        }}>◂ All games</button>
         <span>v1.0 // PARTY-PROTOCOL</span>
       </div>
 
@@ -229,7 +232,7 @@ function IntroScreen({ onStart, onArmory }) {
           background: 'rgba(245,208,0,0.03)', marginBottom: 22,
         }}>
           <div style={{ color: C.hazard, marginBottom: 6, letterSpacing: 2 }}>// BRIEFING</div>
-          ▸ Roll 1–3. Move that many.<br/>
+          ▸ Roll 1–6. Move that many.<br/>
           ▸ Tile is face-down. Surprise.<br/>
           ▸ Mines bite. Roulette gambles.<br/>
           ▸ Reach FINISH. Survive.
@@ -257,15 +260,19 @@ function IntroScreen({ onStart, onArmory }) {
 }
 
 // ──────────────────────────────────────────────────────────────
-function SetupScreen({ initial, tweaks, setTweak, onBack, onStart }) {
-  const [players, setPlayers] = useS1(initial);
-  const canAdd = players.length < 8;
+// Edits the group. With `board`, it is also Minefield's setup screen.
+function SetupScreen({ initial, board, tweaks, setTweak, onBack, onStart }) {
+  const blank = (i) => ({ name: '', color: PLAYER_COLORS[i], pos: 0, drinks: 0, total: 0 });
+  const [players, setPlayers] = useS1(initial.length ? initial : [blank(0), blank(1)]);
+  const canAdd = players.length < MAX_PLAYERS;
+  const hasTally = players.some(p => p.total > 0);
+  const submit = () => onStart(players.map((p, i) => ({ ...p, name: p.name.trim() || `P${i + 1}` })));
 
   const addPlayer = () => {
     if (!canAdd) return;
     const used = new Set(players.map(p => p.color));
-    const color = PLAYER_COLORS.find(c => !used.has(c)) || PLAYER_COLORS[players.length % 8];
-    setPlayers([...players, { name: `P${players.length + 1}`, color, pos: 0, drinks: 0 }]);
+    const color = PLAYER_COLORS.find(c => !used.has(c)) || PLAYER_COLORS[0];
+    setPlayers([...players, { ...blank(0), color }]);
   };
   const removePlayer = (i) => setPlayers(players.filter((_, idx) => idx !== i));
   const renamePlayer = (i, name) => setPlayers(players.map((p, idx) => idx === i ? { ...p, name } : p));
@@ -288,13 +295,13 @@ function SetupScreen({ initial, tweaks, setTweak, onBack, onStart }) {
         <button onClick={onBack} style={{
           background: 'none', border: 'none', color: C.dim, fontFamily: FONT_MONO,
           fontSize: 11, letterSpacing: 2, padding: 0, cursor: 'pointer',
-        }}>◂ ABORT</button>
+        }}>◂ BACK</button>
         <h2 style={{
           fontFamily: FONT_DISPLAY, fontWeight: 900, fontSize: 44,
           margin: '12px 0 4px', letterSpacing: -0.5,
-        }}>ROSTER</h2>
+        }}>{board ? 'ROSTER' : "WHO'S IN?"}</h2>
         <div style={{ fontFamily: FONT_MONO, fontSize: 11, color: C.dim, letterSpacing: 1 }}>
-          {players.length} OPERATIVES · MIN 2 · MAX 8
+          {players.length} PLAYERS · MIN 2 · MAX {MAX_PLAYERS}
         </div>
       </div>
 
@@ -318,7 +325,7 @@ function SetupScreen({ initial, tweaks, setTweak, onBack, onStart }) {
               cursor: 'pointer', flexShrink: 0,
             }} aria-label="cycle color" />
             <input
-              value={p.name}
+              value={p.name} placeholder={`P${i + 1}`} aria-label={`Player ${i + 1} name`}
               onChange={(e) => renamePlayer(i, e.target.value.slice(0, 12).toUpperCase())}
               style={{
                 flex: 1, background: 'transparent', border: 'none',
@@ -338,11 +345,18 @@ function SetupScreen({ initial, tweaks, setTweak, onBack, onStart }) {
             border: `1px dashed ${C.line}`, color: C.dim,
             fontFamily: FONT_MONO, fontSize: 12, letterSpacing: 2, cursor: 'pointer',
             borderRadius: 4,
-          }}>+ ADD OPERATIVE</button>
+          }}>+ ADD PLAYER</button>
+        )}
+
+        {!board && hasTally && (
+          <button onClick={() => setPlayers(players.map(p => ({ ...p, total: 0 })))} style={{
+            width: '100%', marginTop: 14, padding: 12, background: 'none', border: 'none',
+            color: C.mute, fontFamily: FONT_MONO, fontSize: 13, textDecoration: 'underline', cursor: 'pointer',
+          }}>Reset tonight's sips</button>
         )}
 
         {/* Board config */}
-        <div style={{
+        {board && <div style={{
           marginTop: 22, padding: 14, background: C.surface, border: `1px solid ${C.line}`, borderRadius: 4,
         }}>
           <div style={{ fontFamily: FONT_MONO, fontSize: 10, color: C.hazard, letterSpacing: 2, marginBottom: 10 }}>
@@ -353,15 +367,15 @@ function SetupScreen({ initial, tweaks, setTweak, onBack, onStart }) {
           <div style={{ height: 10 }} />
           <SetupSlider label="COLUMNS" value={tweaks.boardCols} min={3} max={5} step={1}
             onChange={(v) => setTweak('boardCols', v)} />
-        </div>
+        </div>}
       </div>
 
       {/* footer */}
       <div style={{ padding: '14px 22px calc(env(safe-area-inset-bottom, 0px) + 20px)', borderTop: `1px solid ${C.line}` }}>
         <StencilButton
           disabled={players.length < 2}
-          onClick={() => onStart(players)}
-        >▶ ARM THE FIELD</StencilButton>
+          onClick={submit}
+        >{board ? '▶ ARM THE FIELD' : 'Done'}</StencilButton>
       </div>
     </div>
   );

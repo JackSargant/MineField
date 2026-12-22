@@ -93,6 +93,8 @@ function WheelGame({ players, starter, onClose }) {
   const cx = 130, cy = 130;
   const polar = (a, r) => [cx + r * Math.sin(a * Math.PI / 180), cy - r * Math.cos(a * Math.PI / 180)];
 
+  // Big groups get thin slices, so names run outwards along them instead of across
+  const radial = N > 6;
   const segments = players.map((p, i) => {
     const a0 = i * segAngle;
     const a1 = (i + 1) * segAngle;
@@ -142,11 +144,11 @@ function WheelGame({ players, starter, onClose }) {
                     y={cy - (R * 0.62) * Math.cos(a * Math.PI / 180)}
                     textAnchor="middle"
                     dominantBaseline="middle"
-                    transform={`rotate(${a}, ${cx + (R * 0.62) * Math.sin(a * Math.PI / 180)}, ${cy - (R * 0.62) * Math.cos(a * Math.PI / 180)})`}
+                    transform={`rotate(${radial ? a - 90 : a}, ${cx + (R * 0.62) * Math.sin(a * Math.PI / 180)}, ${cy - (R * 0.62) * Math.cos(a * Math.PI / 180)})`}
                     fill="#0a0a0a"
                     fontFamily="Big Shoulders Stencil Display, Impact, sans-serif"
                     fontWeight="900"
-                    fontSize={Math.max(14, Math.min(22, 200 / N))}
+                    fontSize={radial ? (p.name.length > 9 ? 12 : 15) : Math.min(22, 200 / N)}
                     letterSpacing="0.5"
                   >{p.name}</text>
                 </g>

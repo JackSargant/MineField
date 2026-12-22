@@ -4,14 +4,23 @@ const { useState: useS2, useEffect: useE2, useRef: useR2, useMemo: useM2 } = Rea
 // ═════════════════════════════════════════════════════════════
 // GAME SCREEN
 // ═════════════════════════════════════════════════════════════
-function GameScreen({ players, setPlayers, board, setBoard, turn, setTurn, cols, mineFlash, onWin, onQuit }) {
+function GameScreen({ players, setPlayers, board, setBoard, turn, setTurn, cols, mineFlash, initialReveal, onDraw, onSettled, onWin, onQuit }) {
   const [dice, setDice] = useS2(null);            // last roll
   const [rolling, setRolling] = useS2(false);
   const [moving, setMoving] = useS2(false);       // animation in progress
-  const [reveal, setReveal] = useS2(null);        // { type, prompt, mineIdx, tileIdx } | null
+  const [reveal, setReveal] = useS2(initialReveal); // { type, prompt, mineIdx, tileIdx } | null
   const [showQuit, setShowQuit] = useS2(false);
 
   const current = players[turn];
+
+  // Quitting mid-move leaves timers running, so they check this first
+  const alive = useR2(true);
+  useE2(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+
+  // Save between moves only, so a refresh mid-move goes back to before the roll
+  useE2(() => {
+    if (!rolling && !moving) onSettled(reveal);
+  }, [players, board, turn, reveal, rolling, moving]);
 
   const roll = () => {
     if (rolling || moving || reveal) return;
@@ -31,11 +40,13 @@ function GameScreen({ players, setPlayers, board, setBoard, turn, setTurn, cols,
   };
 
   const doMove = (steps) => {
+    if (!alive.current) return;
     setMoving(true);
     const start = current.pos;
     const end = Math.min(start + steps, board.length - 1);
     let i = start;
     const tick = () => {
+      if (!alive.current) return;
       i++;
       setPlayers(ps => ps.map((p, idx) => idx === turn ? { ...p, pos: i } : p));
       if (i < end) setTimeout(tick, 240);
@@ -45,39 +56,29 @@ function GameScreen({ players, setPlayers, board, setBoard, turn, setTurn, cols,
   };
 
   const onLand = (idx) => {
+    if (!alive.current) return;
+    if (idx === board.length - 1) {
+      // WIN
+      setTimeout(() => alive.current && onWin(current), 300);
+      return;
+    }
     setMoving(false);
     const tile = board[idx];
     // mark revealed
     setBoard(b => b.map((t, k) => k === idx ? { ...t, revealed: true } : t));
 
-    if (idx === board.length - 1) {
-      // WIN
-      setTimeout(() => onWin(current), 300);
-      return;
-    }
     if (tile.kind === 'mine') {
       setReveal({ type: 'mine', tileIdx: idx });
     } else if (tile.kind === 'roulette') {
       setReveal({ type: 'roulette', tileIdx: idx });
     } else {
       // prompt of some kind
-      const pool = window.MINEFIELD_PROMPTS[tile.kind] || window.MINEFIELD_PROMPTS.drink;
-      const prompt = pool[Math.floor(Math.random() * pool.length)];
-      setReveal({ type: 'prompt', kind: tile.kind, prompt, tileIdx: idx });
+      setReveal({ type: 'prompt', ...onDraw(tile.kind), tileIdx: idx });
     }
   };
 
   const closeReveal = (drinkCount = 0, victimIdx = turn) => {
-    // Support multi-victim payload: closeReveal({ drinks: [{idx, n}, ...] })
-    if (drinkCount && typeof drinkCount === 'object' && Array.isArray(drinkCount.drinks)) {
-      const drinks = drinkCount.drinks;
-      setPlayers(ps => ps.map((p, idx) => {
-        const hit = drinks.find(d => d.idx === idx);
-        return hit ? { ...p, drinks: p.drinks + hit.n } : p;
-      }));
-    } else if (typeof drinkCount === 'number' && drinkCount > 0) {
-      setPlayers(ps => ps.map((p, idx) => idx === victimIdx ? { ...p, drinks: p.drinks + drinkCount } : p));
-    }
+    setPlayers(ps => addDrinks(ps, toDrinkList(drinkCount, victimIdx)));
     setReveal(null);
     setDice(null);
     setTurn((turn + 1) % players.length);
@@ -104,7 +105,7 @@ function GameScreen({ players, setPlayers, board, setBoard, turn, setTurn, cols,
 
       {/* Reveal overlays */}
       {reveal?.type === 'prompt' && (
-        <PromptReveal data={reveal} player={current} onClose={closeReveal} />
+        <PromptReveal data={reveal} players={players} turn={turn} onClose={closeReveal} />
       )}
       {reveal?.type === 'mine' && (
         <MineReveal player={current} onClose={closeReveal} flash={mineFlash} />
@@ -325,7 +326,7 @@ function Tile({ tile, index, total, size, occupants, currentIdx }) {
   } else {
     // some prompt
     bg = '#1a1605'; border = C.hazard;
-    const map = { drink: '🥃', dare: '!', hotseat: '☼', rule: '§', safe: '✓' };
+    const map = { drink: '🥃', dare: '!', hotseat: '☼', rule: '§', minigame: '🎯', safe: '✓' };
     glyph = map[tile.kind] || '◆';
     glyphColor = C.hazard;
   }
@@ -485,25 +486,50 @@ function Overlay({ children, onClose, dim = 0.85 }) {
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       padding: 22,
     }} onClick={onClose}>
-      <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 340 }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 340, maxHeight: '100%', overflowY: 'auto' }}>
         {children}
       </div>
     </div>
   );
 }
 
-function PromptReveal({ data, player, onClose }) {
+// Best guess at who drinks and how much, from the card's wording. Cards with a
+// condition ("…or take 2 sips") preselect nobody; the table taps who drank.
+function suggestDrinks(body, count, turn) {
+  const n = body.match(/(\d+) sips?\b/i);
+  const all = Array.from({ length: count }, (_, i) => i);
+  let who = [];
+  if (/everyone takes (\d+ sips?|a sip)\b/i.test(body)) {
+    who = /except you/i.test(body) ? all.filter(i => i !== turn) : all;
+  } else if (/^take (\d+ sips?|a sip)\b(?! of)/i.test(body)) {
+    who = [turn];
+  }
+  return { sips: n ? Math.min(20, Math.max(1, Number(n[1]))) : 1, who };
+}
+
+function PromptReveal({ data, players, turn, onClose }) {
   const { kind, prompt } = data;
+  const player = players[turn];
+  const [suggested] = useS2(() => suggestDrinks(prompt.body, players.length, turn));
+  const [sips, setSips] = useS2(suggested.sips);
+  const [who, setWho] = useS2(suggested.who);
+  const showLog = kind !== 'safe' || /\bsips?\b/i.test(prompt.body);
+  const toggle = (i) => setWho(w => w.includes(i) ? w.filter(x => x !== i) : [...w, i]);
+  const stepStyle = {
+    width: 40, height: 40, background: C.surface2, border: `1px solid ${C.line}`, borderRadius: 3,
+    color: C.fg, fontFamily: FONT_DISPLAY, fontWeight: 900, fontSize: 22, cursor: 'pointer', padding: 0,
+  };
   const kindMeta = {
     drink:   { label: 'DRINK',     color: C.hazard, icon: '🥃' },
     dare:    { label: 'DARE',      color: C.hazard, icon: '!' },
     hotseat: { label: 'HOT SEAT',  color: C.hazard, icon: '☼' },
     rule:    { label: 'NEW RULE',  color: C.hazard, icon: '§' },
+    minigame: { label: 'PUB GAME', color: C.hazard, icon: '🎯' },
     safe:    { label: 'SAFE',      color: C.olive,  icon: '✓' },
   }[kind] || { label: 'PROMPT', color: C.hazard, icon: '◆' };
 
   return (
-    <Overlay onClose={() => onClose(0)}>
+    <Overlay onClose={() => {}}>
       <div style={{
         background: C.surface, border: `2px solid ${kindMeta.color}`, padding: 0, borderRadius: 4,
         animation: 'mfPop 200ms ease-out',
@@ -529,15 +555,39 @@ function PromptReveal({ data, player, onClose }) {
           }}>{prompt.body}</div>
         </div>
         <HazardStripes height={6} opacity={0.6} />
-        <div style={{ padding: 14, display: 'flex', gap: 8 }}>
-          {kind === 'safe' ? (
-            <StencilButton onClick={() => onClose(0)}>OK</StencilButton>
-          ) : (
-            <>
-              <StencilButton kind="ghost" onClick={() => onClose(1)} style={{ fontSize: 16 }}>I DRANK ↓</StencilButton>
-              <StencilButton onClick={() => onClose(0)} style={{ fontSize: 16 }}>DONE ▶</StencilButton>
-            </>
-          )}
+        {showLog && (
+          <div style={{ padding: '14px 14px 0' }}>
+            <div style={{ fontFamily: FONT_MONO, fontSize: 12, color: C.fg, marginBottom: 8 }}>
+              Who drank? Tap them.
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {players.map((p, i) => {
+                const on = who.includes(i);
+                return (
+                  <button key={i} onClick={() => toggle(i)} aria-pressed={on} style={{
+                    minHeight: 40, padding: '6px 12px', borderRadius: 3, cursor: 'pointer',
+                    background: on ? p.color : C.surface2, color: on ? '#0a0a0a' : p.color,
+                    border: `1px solid ${p.color}`,
+                    fontFamily: FONT_DISPLAY, fontWeight: 700, fontSize: 16, letterSpacing: 0.5,
+                  }}>{p.name}</button>
+                );
+              })}
+            </div>
+            <div style={{
+              display: 'flex', alignItems: 'center', gap: 10, marginTop: 10,
+              fontFamily: FONT_MONO, fontSize: 12, color: C.fg,
+            }}>
+              <span style={{ flex: 1 }}>Sips each</span>
+              <button aria-label="fewer sips" onClick={() => setSips(s => Math.max(1, s - 1))} style={stepStyle}>−</button>
+              <span style={{ fontFamily: FONT_DISPLAY, fontWeight: 900, fontSize: 24, minWidth: 24, textAlign: 'center' }}>{sips}</span>
+              <button aria-label="more sips" onClick={() => setSips(s => Math.min(20, s + 1))} style={stepStyle}>+</button>
+            </div>
+          </div>
+        )}
+        <div style={{ padding: 14 }}>
+          <StencilButton onClick={() => onClose({ drinks: who.map(idx => ({ idx, n: sips })) })} style={{ fontSize: 18 }}>
+            {!showLog ? 'OK' : who.length ? `LOG ${who.length * sips} SIP${who.length * sips === 1 ? '' : 'S'} ▶` : 'NOBODY DRANK ▶'}
+          </StencilButton>
         </div>
       </div>
     </Overlay>
@@ -615,13 +665,13 @@ function MineReveal({ player, onClose, flash }) {
 // ─── ROULETTE ──────────────────────────────────────────────────
 // Each player picks a hidden slot in turn (passing the phone).
 // One slot is the BOMB. All reveal at the end.
-function RouletteReveal({ players, starter, onClose }) {
+function RouletteReveal({ players, starter, onClose, skipIntro }) {
   const N = players.length;
   const [bombSlot] = useS2(() => Math.floor(Math.random() * N));
   // picks[playerIdx] = slotIdx, or undefined
   const [picks, setPicks] = useS2({});
   const [turnIdx, setTurnIdx] = useS2(0); // 0..N-1 within roulette order
-  const [phase, setPhase] = useS2('intro'); // intro | handoff | pick | reveal
+  const [phase, setPhase] = useS2(skipIntro ? 'handoff' : 'intro'); // intro | handoff | pick | reveal
   const order = useM2(() => {
     // start with the player who triggered, then around the table
     return Array.from({ length: N }, (_, i) => (starter + i) % N);
@@ -836,4 +886,4 @@ function RouletteReveal({ players, starter, onClose }) {
   );
 }
 
-Object.assign(window, { GameScreen });
+Object.assign(window, { GameScreen, RouletteReveal, Overlay });

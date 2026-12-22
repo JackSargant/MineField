@@ -1,15 +1,14 @@
 // Prompt tile pools for MINEFIELD — DEFAULTS (immutable bake-in)
 // Live pool lives at window.MINEFIELD_PROMPTS and is set by armory.jsx
 window.MINEFIELD_DEFAULT_PROMPTS = {
- _version: 2,
+ _version: 3,
  drink: [
-  { title: "BOTTOMS UP",         body: "Take 3 sips and top yourself up." },
+  { title: "BOTTOMS UP",         body: "Take 3 sips. If that finishes your glass, you're up to the bar." },
   { title: "ALL FOR ONE",        body: "...and one for all. Everyone takes 3 sips." },
   { title: "EVERYONE HATES YOU", body: "Everyone takes 2 sips alongside yours." },
   { title: "THE CHOSEN ONE",     body: "Everyone takes 3 sips. Except you." },
   { title: "TO THE LEFT",        body: "Everyone passes their drink to the person on their left." },
   { title: "IS THAT A GAP?",     body: "Everyone pours a small top-up into your glass." },
-  { title: "CONGRATULATIONS",    body: "Pick everyone's next drink. No arguments." },
   { title: "KA-CHING",           body: "The person who drew the previous card buys your next drink." },
   { title: "THAT'S MATES",       body: "Person to your right buys your next drink." },
   { title: "MIRROR IMAGE",       body: "Pick a player. Match every sip they take until your next turn." },
@@ -17,7 +16,7 @@ window.MINEFIELD_DEFAULT_PROMPTS = {
   { title: "THE CHASER",         body: "Take a sip of something different after your next drink." },
   { title: "CROWDFUNDED",        body: "Everyone chips in toward your next drink." },
   { title: "DOUBLE TROUBLE",     body: "You and the person opposite must drink in sync until your next turn." },
-  { title: "OPEN TAB",           body: "You decide what everyone's next drink is. Use this wisely." },
+  { title: "OPEN TAB",           body: "You pick what everyone drinks next. No arguments." },
 ],
 
 dare: [
@@ -35,7 +34,7 @@ dare: [
   { title: "SPEECH!",            body: "30 seconds, say something nice about the person to your right. Rated under 6/10? Take 2 sips." },
   { title: "IMPRESSION",         body: "Impersonate someone in the group. They guess who. Wrong? Take 2 sips." },
   { title: "ROAST",              body: "One roast each from the group. You cannot react." },
-  { title: "THE SOMMELIER",      body: "Pour yourself something you haven't had tonight." },
+  { title: "THE SOMMELIER",      body: "Your next drink must be something you've never ordered before. The table approves it." },
   { title: "MOCKTAIL",           body: "Your next drink must be non-alcoholic. Your choice, your dignity." },
   { title: "SALUTE",             body: "Salute before every sip until the next card is drawn." },
   { title: "PINKY UP",           body: "Pinky extended on every drink for the rest of the night. Caught without it? Take 2 sips." },
@@ -63,12 +62,12 @@ rule: [
   { title: "MUMS THE WORD",      body: "Everyone refers to each other by their mum's name. Slip up? Take a sip." },
   { title: "SIPPY CUP",          body: "Two hands on every drink for the rest of the game. One hand? Take 2 sips." },
   { title: "RULE MAKER",         body: "Create any rule. It stands until someone lands on another Rule tile." },
-  { title: "WRONG HAND",         body: "Switch to your non-dominant hand for drinks. Lasts until next Rule tile." },
   { title: "STAND & DRINK",      body: "You must stand up to take any sip for the rest of the game." },
   { title: "NO NAMES",           body: "No first names. Everyone picks a nickname right now. Slip up? Take 2 sips." },
   { title: "QUESTION MASTER",    body: "Until your next turn: anyone who answers a question you ask takes 2 sips." },
   { title: "SPEED LIMIT",        body: "Sips only — no gulping — until next Rule tile. Group polices it." },
-  { title: "THE BARTENDER",      body: "You choose what everyone drinks next round. No input from them." },
+  { title: "VAR",                body: "Challenge any decision this round. Table votes. Wrong? Take 2 sips." },
+  { title: "GAFFER",             body: "You're in charge until your next turn. Anyone who doesn't call you Gaffer takes 1 sip." },
   { title: "JAZZ HANDS",         body: "Jazz hands before picking up any drink. Forget? Take 2 sips." },
   { title: "REVERSE ROBIN",      body: "Person to your left buys your next drink." },
 ],
@@ -76,15 +75,15 @@ rule: [
 minigame: [
   { title: "FIVES",              body: "Everyone plays a round of fives. Loser takes 2 sips." },
   { title: "HEADS OR TAILS",     body: "Flip a coin. Call it wrong? Take 2 sips." },
-  { title: "SHOT ROULETTE",      body: "Pour 6 small drinks — one is water. Everyone picks one and drinks simultaneously." },
+  { title: "BEER MAT FLIP",      body: "Flip a beer mat off the table edge and catch it. Everyone goes. Drop it? Take 2 sips." },
   { title: "21",                 body: "Count to 21 around the circle, 1-2-or-3 numbers at a time. Say 21 = make a rule. Mess up = take 2 sips." },
-  { title: "SPOOF",              body: "0-3 coins in fist. Closest guess to the total — without going over — buys the next round." },
+  { title: "SPOOF",              body: "0-3 coins in fist. Everyone guesses the total. Furthest out takes 3 sips." },
   { title: "RPS TOURNAMENT",     body: "Rock Paper Scissors, everyone in. Winner assigns 3 sips however they like." },
   { title: "COIN STACK",         body: "Stack as many coins as you can one-handed on your elbow then catch them. Lowest count takes 2 sips." },
-  { title: "CATEGORIES",         body: "Name a category. Go around. First to blank or repeat takes 2 sips." },
-  { title: "WORD CHAIN",         body: "One word. Player to your left rhymes it. Keep going. First to break the chain takes 2 sips." },
+  { title: "STRAIGHT FACE",      body: "The table gets 20 seconds to make you laugh. No touching. Crack? Take 2 sips. Hold it? Hand out 3." },
+  { title: "THUMB WAR",          body: "Pick an opponent. Best of three. Loser takes 2 sips." },
   { title: "ALPHABET",           body: "Pick a topic. Name one thing per letter, A to Z. Skip or repeat? Take 2 sips." },
-  { title: "PUB OLYMPICS",       body: "Name an event — furthest beer mat, steadiest hand, etc. Winner assigns 3 sips." },
+  { title: "POINT THE FINGER",   body: "On three, everyone points at someone. Most fingers takes 3 sips." },
 ],
 
 safe: [
