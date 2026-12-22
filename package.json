@@ -1,0 +1,15 @@
+{
+  "name": "last-orders",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/big-shoulders-stencil-display": "5.3.1",
+    "@fontsource/space-mono": "5.3.1",
+    "esbuild": "0.28.2",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  }
+}

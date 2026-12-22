@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="beer" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd93b"/><stop offset="1" stop-color="#f58a00"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.55" r="0.65">
+      <stop offset="0" stop-color="#ff5a3c"/><stop offset="1" stop-color="#b3130c"/>
+    </radialGradient>
+    <clipPath id="glass"><path d="M286 350 L738 350 L690 868 Q686 906 648 906 L376 906 Q338 906 334 868 Z"/></clipPath>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#glow)"/>
+  <!-- sunburst -->
+  <g fill="#0b0a08" opacity="0.2">
+    <path d="M512 590 L-60 -300 L180 -400 Z M512 590 L420 -400 L640 -400 Z M512 590 L880 -400 L1150 -250 Z M512 590 L1400 40 L1400 330 Z M512 590 L1400 640 L1400 960 Z M512 590 L1150 1300 L860 1400 Z M512 590 L620 1400 L390 1400 Z M512 590 L130 1400 L-150 1250 Z M512 590 L-400 930 L-400 630 Z M512 590 L-400 320 L-400 30 Z"/>
+  </g>
+  <g id="art" transform="translate(512 512) scale(0.98) translate(-528 -450)">
+    <!-- fuse -->
+    <path d="M530 210 C530 40 660 50 690 120 S770 190 806 112" fill="none" stroke="#0b0a08" stroke-width="58" stroke-linecap="round"/>
+    <path d="M530 210 C530 40 660 50 690 120 S770 190 806 112" fill="none" stroke="#e8d3a2" stroke-width="24" stroke-linecap="round"/>
+    <!-- glass -->
+    <path d="M286 350 L738 350 L690 868 Q686 906 648 906 L376 906 Q338 906 334 868 Z" fill="url(#beer)"/>
+    <g clip-path="url(#glass)">
+      <path d="M322 350 L372 350 L410 906 L360 906 Z" fill="#fff" opacity="0.45"/>
+      <rect x="280" y="846" width="470" height="70" fill="#fff3c4" opacity="0.6"/>
+    </g>
+    <path d="M286 350 L738 350 L690 868 Q686 906 648 906 L376 906 Q338 906 334 868 Z" fill="none" stroke="#0b0a08" stroke-width="36" stroke-linejoin="round"/>
+    <!-- foam: outline pass, then fill pass -->
+    <g fill="#0b0a08" stroke="#0b0a08" stroke-width="72" stroke-linejoin="round">
+      <circle cx="306" cy="330" r="62"/><circle cx="404" cy="278" r="78"/><circle cx="520" cy="256" r="88"/><circle cx="630" cy="284" r="76"/><circle cx="722" cy="334" r="60"/>
+      <rect x="250" y="320" width="526" height="76" rx="38"/><rect x="620" y="340" width="74" height="150" rx="37"/>
+    </g>
+    <g fill="#fff6e0">
+      <circle cx="306" cy="330" r="62"/><circle cx="404" cy="278" r="78"/><circle cx="520" cy="256" r="88"/><circle cx="630" cy="284" r="76"/><circle cx="722" cy="334" r="60"/>
+      <rect x="250" y="320" width="526" height="76" rx="38"/><rect x="620" y="340" width="74" height="150" rx="37"/>
+    </g>
+    <!-- skull -->
+    <path d="M512 486 C424 486 374 546 374 622 C374 668 394 700 424 720 L424 768 Q424 794 450 794 L574 794 Q600 794 600 768 L600 720 C630 700 650 668 650 622 C650 546 600 486 512 486 Z" fill="#0b0a08"/>
+    <g fill="#ffc21a">
+      <path d="M412 610 L490 640 Q486 688 448 688 Q410 684 412 610 Z"/>
+      <path d="M612 610 L534 640 Q538 688 576 688 Q614 684 612 610 Z"/>
+      <path d="M512 686 L532 724 L492 724 Z"/>
+      <rect x="463" y="746" width="14" height="50"/><rect x="505" y="746" width="14" height="50"/><rect x="547" y="746" width="14" height="50"/>
+    </g>
+    <!-- spark -->
+    <g transform="translate(808 100)" stroke-linejoin="round">
+      <path id="s" d="M0 -118 L24 -46 L88 -82 L52 -20 L122 0 L52 22 L86 84 L24 48 L0 120 L-24 48 L-88 84 L-52 22 L-122 0 L-52 -20 L-86 -82 L-24 -46 Z" fill="#ffd21f" stroke="#0b0a08" stroke-width="30"/>
+      <path d="M0 -118 L24 -46 L88 -82 L52 -20 L122 0 L52 22 L86 84 L24 48 L0 120 L-24 48 L-88 84 L-52 22 L-122 0 L-52 -20 L-86 -82 L-24 -46 Z" fill="#ffd21f"/>
+      <circle r="34" fill="#fff"/>
+    </g>
+  </g>
+</svg>
