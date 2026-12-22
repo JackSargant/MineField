@@ -116,7 +116,7 @@ function ArmoryScreen({ prompts, setPrompts, onBack }) {
   return (
     <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', background: C.bg }}>
       {/* Header */}
-      <div style={{ padding: '64px 22px 0' }}>
+      <div style={{ padding: 'calc(env(safe-area-inset-top, 0px) + 20px) 22px 0' }}>
         <button onClick={onBack} style={{
           background: 'none', border: 'none', color: C.dim, fontFamily: FONT_MONO,
           fontSize: 11, letterSpacing: 2, padding: 0, cursor: 'pointer',
@@ -311,7 +311,7 @@ function PromptEditor({ editing, setEditing, onSave, onDelete, onCancel, kindMet
               background: C.bgDeep, color: C.fg,
               border: `1px solid ${C.line}`, borderRadius: 3,
               padding: '10px 12px',
-              fontFamily: FONT_MONO, fontSize: 13, lineHeight: 1.5,
+              fontFamily: FONT_MONO, fontSize: 16, lineHeight: 1.5,
               outline: 'none', resize: 'none',
             }}
             onFocus={(e) => { e.currentTarget.style.borderColor = kindMeta.color; }}
