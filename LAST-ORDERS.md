@@ -17,7 +17,7 @@ This comes from playing it with a group on Christmas Eve 2026. Every game must p
 2. **Simple to try, hard to nail.**
 3. **Everyone does the same thing**, with scores hidden until the end.
 4. **Not embarrassing.** No dares, performing or confessions.
-5. **Skill decides it, not luck.** Jack turned down a balloon that popped at a random size. A limit has to be something you can see or judge.
+5. **Skill decides it, not luck.** Jack turned down a balloon that popped at a random size. A limit has to be something you can see or judge. Later feedback was the same: games with randomness in them didn't go down well.
 
 A turn should take about ten seconds or less.
 
@@ -90,7 +90,8 @@ Don't reorder or remove games without handling old saves, because a saved night 
 
 - Phone first, portrait, playable with one thumb and by someone a few drinks in.
 - Works offline, with no outside requests.
-- Change the details each turn (line angle, pizza shape, glass size) so watching the last player doesn't help.
+- **Same challenge for everyone in a round.** Details such as the line angle, pizza shape and glass size only change between rounds. Use `rnd()` for them, as it gives every player the same numbers. Keep speeds and hidden limits constant, so people can learn them.
+- Two exceptions: Quick draw's wait is different every turn, or you could time it. Where was it? mirrors the dot each turn, so it's equally hard but watching doesn't help.
 - Don't show the score before the reveal.
 - Artwork must not give an answer away, such as a mark at half way on the glass or a straight line behind the wonky picture. The shared drawing helpers (`cup`, `wood`, `box`, `poly`, `grad`) sit just above `canvas()`.
 - Give a free retry for an accidental tap, rather than a terrible score.
