@@ -47,6 +47,7 @@ li.hid{color:var(--soft)}
 .who b{overflow-wrap:anywhere}.who small{grid-column:3/5;font-size:15px;font-weight:500;color:var(--soft)}.list{display:grid;gap:8px}
 .tag{display:inline-block;background:var(--hot);color:#2a0d06;font-size:13px;font-weight:700;border-radius:6px;padding:1px 7px}
 .facts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.facts div{background:var(--deep);border-radius:12px;padding:10px 14px}.facts b{display:block;font-size:21px;line-height:1.2;overflow-wrap:anywhere}.facts span{color:var(--soft);font-size:15px}
+.steps{list-style:decimal;padding-left:22px;margin-top:8px}.steps li{display:list-item;background:none;padding:2px 0}a{color:var(--ink)}summary{padding:8px 0;cursor:pointer}#cf{display:grid;gap:8px}
 .seg button{flex:1}.seg [aria-pressed=true]{background:var(--ink);color:var(--stout)}h2.sub{font-size:24px;margin-top:8px}.first{grid-template-columns:minmax(0,1fr) auto}.first small{grid-column:1/3}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
@@ -92,12 +93,16 @@ const go=o=>{stop();stop=()=>{};Object.assign(S,o);save();draw();scrollTo(0,0)};
 const pint=`<svg viewBox="0 0 120 170" aria-hidden="true"><ellipse cx="62" cy="163" rx="46" ry="6" fill="#08363b"/><path d="M12 12h96l-11 146q-1 5-6 5H29q-5 0-6-5z" fill="#2a1310"/><path d="M84 40h20l-9 118q-1 5-6 5H74z" fill="#1a0a08"/><path d="M10 14Q8 3 22 5 32-3 44 4 58-3 70 4 84-3 95 5q15-2 15 10l-3 32q-24 8-47 3T13 47z" fill="#fff4de"/><path d="M84 3q26-3 26 12l-3 32-20 4z" fill="#ecd6b0"/><path d="M24 58l7 88" stroke="#7b4a3c" stroke-width="5" stroke-linecap="round"/></svg>`;
 
 // Profiles and results, kept apart from the night in progress.
-// people [{n:name, c:colour number}], rounds [{t:time, g:game, r:[{p:name, err, txt}]}]. Every stat is worked out from rounds.
+// people [{n:name, c:colour number, at:last changed, out:removed, to:new name if renamed}], rounds [{t:time, g:game, r:[{p:name, err, txt}]}]. Every stat is worked out from rounds.
 const PKEY='last-orders-stats-v1',COL=['#ffc54d','#ff8f73','#7fd1c4','#b9a5f0','#9fd36b','#f5a3c7','#7fb8f0','#e6d3a8','#f0a050','#c4dfe6'];
-let P={people:[],rounds:[]};
-const saveP=()=>{try{localStorage.setItem(PKEY,JSON.stringify(P));return true}catch(e){return false}};
-const low=n=>n.toLowerCase(),person=n=>P.people.find(q=>low(q.n)===low(n));
-const addPerson=n=>{let q=person(n);if(!q){for(const R of P.rounds)for(const x of R.r)if(low(x.p)===low(n))n=x.p;const used=P.people.map(o=>o.c);let c=COL.findIndex((_,i)=>!used.includes(i));if(c<0)c=P.people.length%COL.length;q={n,c};P.people.push(q)}return q.n};
+let P={people:[],rounds:[]},X=null;
+const keepP=()=>{try{localStorage.setItem(PKEY,JSON.stringify(P));return true}catch(e){return false}},saveP=()=>{syncSoon();return keepP()};
+const low=n=>n.toLowerCase(),active=()=>P.people.filter(q=>!q.out),entry=n=>P.people.find(q=>low(q.n)===low(n)),person=n=>{const q=entry(n);return q&&!q.out?q:undefined};
+// Follows renames, for results and names saved before the rename.
+const nowCalled=n=>{let q=entry(n);for(let i=0;i<9&&q?.out&&q.to;i++)q=entry(q.to)||q;return q?q.n:n};
+const addPerson=n=>{let q=entry(n);if(q){if(q.out){delete q.out;delete q.to;q.at=Date.now()}return q.n}
+ for(const R of P.rounds)for(const x of R.r)if(low(x.p)===low(n))n=x.p;
+ const used=active().map(o=>o.c);let c=COL.findIndex((_,i)=>!used.includes(i));if(c<0)c=P.people.length%COL.length;P.people.push({n,c,at:Date.now()});return n};
 const dot=n=>`<span class="dot" style="background:${COL[person(n)?.c??0]}" aria-hidden="true">${esc([...n].slice(0,2).join(''))}</span>`;
 // Going over, crashing and so on still loses the round, but can't be anyone's best.
 const failed=(g,err)=>err>=1000||g===11&&err>=500;
@@ -140,17 +145,18 @@ function draw(){
  app.className=S.ph==='play'?'fix':'';V[S.ph]();
 }
 function home(){
- const ok=S.names.length>1,st=P.people.length?'<button id="st">Stats and profiles</button>':'';
+ S.names=[...new Set(S.names.map(n=>nowCalled(n)))].filter(person);
+ const ok=S.names.length>1,st=`<button id="st">Stats and profiles${X?.bad?' (not saving online)':''}</button>`,all=active();
  app.innerHTML=`<div class="hero"><div><h1>Last orders</h1><p>Pass the phone. Easy to try, hard to nail. Nobody sees a score until everyone's been.</p></div>${pint}</div>
  <form class="row" id="f"><input id="nm" maxlength="16" autocomplete="off" placeholder="Add a player" aria-label="Player name"><button class="fit">Add</button></form>
- ${P.people.length?`<p class="soft">Tap who's playing. ${S.names.length} in.</p><div class="chips">${P.people.map((q,i)=>`<button data-x="${i}" aria-pressed="${S.names.includes(q.n)}">${dot(q.n)}${esc(q.n)}</button>`).join('')}</div>`:''}
- ${ok?`<div class="row">${[5,10,G.length].map(n=>`<button class="go" data-n="${n}" style="padding:8px 6px">${n<G.length?'Random':'All'} ${n}</button>`).join('')}</div>${st}<p class="soft">Or pick a single game:</p>`:`<button class="go" disabled>${P.people.length>1?'Pick':'Add'} at least two players</button>`+st}
+ ${all.length?`<p class="soft">Tap who's playing. ${S.names.length} in.</p><div class="chips">${all.map((q,i)=>`<button data-x="${i}" aria-pressed="${S.names.includes(q.n)}">${dot(q.n)}${esc(q.n)}</button>`).join('')}</div>`:''}
+ ${ok?`<div class="row">${[5,10,G.length].map(n=>`<button class="go" data-n="${n}" style="padding:8px 6px">${n<G.length?'Random':'All'} ${n}</button>`).join('')}</div>${st}<p class="soft">Or pick a single game:</p>`:`<button class="go" disabled>${all.length>1?'Pick':'Add'} at least two players</button>`+st}
  <div class="games">${G.map((g,i)=>`<button data-g="${i}" ${ok?'':'disabled'}>${g.n}</button>`).join('')}</div>
  <a class="plain" href="classic/">Minefield and the old games</a>`;
  $('f').onsubmit=e=>{e.preventDefault();const n=$('nm').value.trim();
   if(n){const q=addPerson(n);if(!S.names.includes(q))S.names.push(q);saveP();save();home()}
   $('nm').value='';$('nm').focus()};
- app.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{const n=P.people[+b.dataset.x].n,i=S.names.indexOf(n);i<0?S.names.push(n):S.names.splice(i,1);save();home();app.querySelector(`[data-x="${b.dataset.x}"]`).focus()});
+ app.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{const n=all[+b.dataset.x].n,i=S.names.indexOf(n);i<0?S.names.push(n):S.names.splice(i,1);save();home();app.querySelector(`[data-x="${b.dataset.x}"]`).focus()});
  if($('st'))$('st').onclick=()=>go({ph:'stats',span:'all'});
  const fresh=()=>{S.pts={};S.rounds=0};
  const night=n=>{fresh();const l=mix().slice(0,n);start(l[0],l,0)};
@@ -191,20 +197,21 @@ function reveal(){
 function stats(){
  const last=P.rounds.length?nightOf(P.rounds[P.rounds.length-1].t):'',night=S.span==='night',R=night?P.rounds.filter(r=>nightOf(r.t)===last):P.rounds,T=tally(R);
  // All-time places need ten rounds, so one lucky go can't top the table.
- const min=night?1:10,rows=P.people.map(q=>T[q.n]).filter(Boolean).sort((a,b)=>(b.n>=min)-(a.n>=min)||b.sum/b.n-a.sum/a.n||b.n-a.n),none=P.people.filter(q=>!T[q.n]);
+ const min=night?1:10,rows=active().map(q=>T[q.n]).filter(Boolean).sort((a,b)=>(b.n>=min)-(a.n>=min)||b.sum/b.n-a.sum/a.n||b.n-a.n),none=active().filter(q=>!T[q.n]);
  const rec=G.map((g,i)=>[g,best(i)]).filter(x=>x[1]);
  app.innerHTML=`<h2>Stats</h2>${P.rounds.length?`<div class="row seg"><button data-s="all" aria-pressed="${!night}">All time</button><button data-s="night" aria-pressed="${night}">${last===nightOf(Date.now())?'Tonight':'Last night out'}</button></div>
  <p class="soft">The percentage is how many opponents you beat in an average round.</p>`:'<p class="soft">No results yet. Finish a round and it counts from there.</p>'}
  <div class="list">${rows.map((a,i)=>`<button class="who" data-w="${esc(a.p)}"><b>${a.n>=min?i+1:'–'}</b>${dot(a.p)}<b>${esc(a.p)}</b><b>${pct(a.sum/a.n)}</b><small>${plural(a.wins,'win')} from ${plural(a.n,'round')}${a.n<min?`, ${min-a.n} more to be ranked`:''}</small></button>`).join('')}
  ${night?'':none.map(q=>`<button class="who" data-w="${esc(q.n)}"><b>–</b>${dot(q.n)}<b>${esc(q.n)}</b><b></b><small>Hasn't played yet</small></button>`).join('')}</div>
  ${rec.length&&!night?`<h2 class="sub">House records</h2><ol>${rec.map(([g,b])=>`<li class="first"><b>${g.n}</b><em>${esc(b.p)}</em><small>${esc(b.txt)}</small></li>`).join('')}</ol>`:''}
- <h2 class="sub">Backup</h2><p class="soft">Stats live on this phone only. Deleting the app deletes them, so save a copy now and then. Loading a copy adds to what's here.</p>
+ <h2 class="sub">Save online</h2>${online()}
+ <h2 class="sub">Save to a file</h2><p class="soft">${X?'A spare copy, if you want one.':'Stats live on this phone only, and deleting the app deletes them. Save a copy now and then.'} Loading a copy adds to what's here.</p>
  <div class="row"><button id="bk">Save a copy</button><button id="ld">Load a copy</button></div><input id="fi" type="file" hidden><p id="msg" role="status"></p>
  <button class="plain" id="q">Back to menu</button>`;
  app.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>go({span:b.dataset.s}));
  app.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>go({ph:'profile',who:b.dataset.w}));
- $('q').onclick=()=>go({ph:'home'});$('bk').onclick=backup;$('ld').onclick=()=>$('fi').click();
- $('fi').onchange=async e=>{const f=e.target.files[0];if(!f)return;let m;try{const n=merge(JSON.parse(await f.text()));m=n?`Added ${plural(n,'round')}.`:'Nothing new in that copy.'}catch(_){m='That isn\'t a Last orders copy, so nothing changed.'}stats();$('msg').textContent=m;$('msg').scrollIntoView({block:'nearest'})};
+ $('q').onclick=()=>go({ph:'home'});wireOnline();$('bk').onclick=backup;$('ld').onclick=()=>$('fi').click();
+ $('fi').onchange=async e=>{const f=e.target.files[0];if(!f)return;let m;try{const n=merge(JSON.parse(await f.text()));syncSoon();m=n?`Added ${plural(n,'round')}.`:'Nothing new in that copy.'}catch(_){m='That isn\'t a Last orders copy, so nothing changed.'}stats();$('msg').textContent=m;$('msg').scrollIntoView({block:'nearest'})};
 }
 function profile(){
  const q=person(S.who||'');if(!q){go({ph:'stats'});return}
@@ -221,25 +228,79 @@ function profile(){
  <form id="rn" class="row"><input id="nn" maxlength="16" autocomplete="off" value="${esc(n)}" aria-label="Name"><button class="fit">Rename</button></form><p id="msg" role="status"></p>
  <button id="rm">Remove ${esc(n)}</button><button class="plain" id="q">Back to stats</button>`;
  $('q').onclick=()=>go({ph:'stats'});
- $('rn').onsubmit=e=>{e.preventDefault();const v=$('nn').value.trim();if(!v||v===n)return;const o=person(v)||P.rounds.some(R=>R.r.some(x=>low(x.p)===low(v)&&x.p!==n));
+ $('rn').onsubmit=e=>{e.preventDefault();const v=$('nn').value.trim();if(!v||v===n)return;const o=person(v)&&low(v)!==low(n)||P.rounds.some(R=>R.r.some(x=>low(x.p)===low(v)&&x.p!==n));
   if(o&&low(v)!==low(n)){$('msg').textContent='There are already results for that name.';return}
-  q.n=v;P.rounds.forEach(R=>R.r.forEach(x=>{if(x.p===n)x.p=v}));saveP();go({who:v,names:S.names.map(x=>x===n?v:x)})};
- $('rm').onclick=()=>{if(!confirm(`Remove ${n} from the list? Add the same name again to get their stats back.`))return;P.people=P.people.filter(o=>o!==q);saveP();go({ph:'stats',names:S.names.filter(x=>x!==n)})};
+  const at=Date.now();if(low(v)!==low(n)){P.people=P.people.filter(o=>low(o.n)!==low(v));P.people.push({n,c:q.c,at,out:true,to:v})}
+  q.n=v;q.at=at;P.rounds.forEach(R=>R.r.forEach(x=>{if(x.p===n)x.p=v}));saveP();go({who:v,names:S.names.map(x=>x===n?v:x)})};
+ $('rm').onclick=()=>{if(!confirm(`Remove ${n} from the list? Add the same name again to get their stats back.`))return;q.out=true;q.at=Date.now();saveP();go({ph:'stats',names:S.names.filter(x=>x!==n)})};
 }
 async function backup(){
- const f=new File([JSON.stringify({app:'last-orders',...P})],`last-orders-stats-${new Date().toISOString().slice(0,10)}.txt`,{type:'text/plain'});
+ const f=new File([pack(P)],`last-orders-stats-${new Date().toISOString().slice(0,10)}.txt`,{type:'text/plain'});
  if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9999);
 }
-// Adds another copy's rounds to these, skipping any already here. Returns how many were new.
+// One fixed layout, so two copies with the same contents always match.
+const pack=d=>JSON.stringify({app:'last-orders',people:d.people.map(({n,c,at,out,to})=>({n,c,at:at||0,out,to})).sort((a,b)=>low(a.n)<low(b.n)?-1:1),rounds:d.rounds.map(R=>({t:R.t,g:R.g,r:R.r.map(({p,err,txt})=>({p,err,txt}))})).sort((a,b)=>a.t-b.t||a.g-b.g)});
+// Adds another copy to this one. Rounds already here are skipped, and the latest change to a person wins. Returns how many rounds were new.
 function merge(d){
- if(d?.app!=='last-orders'||!Array.isArray(d.people)||!Array.isArray(d.rounds))throw 0;
- const nm=v=>String(v).trim().slice(0,16),ok=d.rounds.filter(R=>Number.isFinite(R?.t)&&G[R.g]&&Array.isArray(R.r)&&R.r.length&&R.r.every(x=>x&&nm(x.p??'')&&Number.isFinite(x.err)));
- const known=Object.create(null);P.rounds.forEach(R=>R.r.forEach(x=>known[low(x.p)]=x.p));P.people.forEach(q=>known[low(q.n)]=q.n);
- d.people.forEach(q=>{const n=nm(q?.n??'');if(n)known[low(n)]=addPerson(known[low(n)]||n)});
+ if(d?.app!=='last-orders'||!Array.isArray(d.people)||!Array.isArray(d.rounds))throw Error('not a copy');
+ const nm=v=>String(v??'').trim().slice(0,16),num=v=>Number.isFinite(v)?v:0;
+ for(const o of d.people){const n=nm(o?.n);if(!n)continue;const q=entry(n),at=num(o.at),e={n,c:Math.abs(Math.floor(num(o.c)))%COL.length,at};if(o.out){e.out=true;if(nm(o.to))e.to=nm(o.to)}
+  if(!q)P.people.push(e);else if(at>(q.at||0)||at===(q.at||0)&&!q.out){delete q.out;delete q.to;Object.assign(q,e)}}
  const have=new Set(P.rounds.map(R=>R.t+':'+R.g));let k=0;
- for(const R of ok){const id=R.t+':'+R.g;if(have.has(id))continue;have.add(id);k++;P.rounds.push({t:R.t,g:+R.g,r:R.r.map(x=>({p:known[low(nm(x.p))]??=nm(x.p),err:x.err,txt:String(x.txt??'').slice(0,60)}))})}
- P.rounds.sort((a,b)=>a.t-b.t);saveP();return k;
+ for(const R of d.rounds){if(!Number.isFinite(R?.t)||!G[R.g]||!Array.isArray(R.r)||!R.r.length||!R.r.every(x=>nm(x?.p)&&Number.isFinite(x.err)))continue;
+  const id=R.t+':'+R.g;if(have.has(id))continue;have.add(id);k++;P.rounds.push({t:R.t,g:+R.g,r:R.r.map(x=>({p:nm(x.p),err:x.err,txt:String(x.txt??'').slice(0,60)}))})}
+ for(const R of P.rounds)for(const x of R.r)x.p=nowCalled(x.p);
+ P.rounds.sort((a,b)=>a.t-b.t);keepP();return k;
+}
+
+// Saving online: stats.json in a private GitHub repo. X is {repo, key, at:last saved, note, bad:needs fixing}, kept on this phone only and never in a backup.
+const XKEY='last-orders-sync-v1',keepX=()=>{try{X?localStorage.setItem(XKEY,JSON.stringify(X)):localStorage.removeItem(XKEY)}catch(e){}};
+let busy=false,again=false,wait=0,checked=false;
+const syncSoon=()=>{if(!X)return;clearTimeout(wait);wait=setTimeout(sync,1500)};
+class Bad extends Error{}
+async function gh(x,path,o={}){
+ const ab=new AbortController(),tm=setTimeout(()=>ab.abort(),15000);
+ try{const q=await fetch(`https://api.github.com/repos/${x.repo}${path}`,{cache:'no-store',signal:ab.signal,...o,headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+x.key,...o.headers}});
+  if(q.status===401)throw new Bad('GitHub didn\'t accept the key. It may have expired, so make a new one.');
+  if(q.status===403&&q.headers.get('x-ratelimit-remaining')!=='0'&&!q.headers.get('retry-after'))throw new Bad('That key can\'t save to the repo. Give it read and write access to Contents.');
+  return{status:q.status,text:await q.text()}}finally{clearTimeout(tm)}
+}
+async function checkRepo(x){
+ const q=await gh(x,'');if(q.status===404)throw new Bad('Can\'t find that repo with this key. Check the name, and that the key covers it.');
+ if(q.status!==200)throw Error();if(JSON.parse(q.text).private!==true)throw new Bad('That repo is public, so anyone could see your stats. Make it private first.');
+}
+const b64=t=>{let o='';for(const c of new TextEncoder().encode(t))o+=String.fromCharCode(c);return btoa(o)},unb64=t=>new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+// Fetch, combine, then save if GitHub is missing anything. If another phone saved in between, go round again.
+async function sync(){
+ if(!X)return;if(busy){again=true;return}busy=true;again=false;clearTimeout(wait);const x=X,had=pack(P),was=!!x.bad;let note='',bad=false,done=false;syncLine('Saving...');
+ try{if(!checked){await checkRepo(x);checked=true}
+  for(let i=0;i<4&&!done;i++){let q=await gh(x,'/contents/stats.json'),sha,old='';
+   if(q.status===200){const f=JSON.parse(q.text);sha=f.sha;let t;if(f.encoding==='base64')t=unb64(f.content);else{q=await gh(x,'/contents/stats.json',{headers:{Accept:'application/vnd.github.raw+json'}});if(q.status!==200)throw Error();t=q.text}
+    if(X!==x)return;try{const d=JSON.parse(t);merge(d);old=pack(d)}catch(e){throw new Bad('stats.json in that repo isn\'t a Last orders file, so it was left alone.')}}
+   else if(q.status!==404)throw Error();
+   if(X!==x)return;const body=pack(P);if(body===old){done=true;break}
+   q=await gh(x,'/contents/stats.json',{method:'PUT',body:JSON.stringify({message:`Save stats, ${plural(P.rounds.length,'round')}`,content:b64(body),...(sha?{sha}:{})})});
+   if(q.status===200||q.status===201){done=true;if(pack(P)!==body)again=true}else if(q.status===404)throw new Bad('That key can\'t save to the repo. Give it read and write access to Contents.');else if(q.status!==409&&q.status!==422)throw Error()}
+  if(!done)throw Error();
+ }catch(e){bad=e instanceof Bad;note=bad?e.message:'Couldn\'t reach GitHub. Everything is safe on this phone, and it\'ll try again.'}
+ finally{busy=false;if(X===x){if(done)x.at=Date.now();x.note=note;x.bad=bad;keepX()}}
+ if(X!==x)return;
+ const typing=document.activeElement?.tagName==='INPUT';
+ if(!typing&&(S.ph==='home'||S.ph==='stats'||S.ph==='profile')&&(pack(P)!==had||S.ph==='home'&&was!==bad)){const y=scrollY;draw();scrollTo(0,y)}
+ syncLine();if(again)syncSoon();
+}
+const syncLine=t=>{const e=$('sy');if(e&&X)e.textContent=t||X.note||(X.at?`Last saved ${new Date(X.at).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}.`:'Not saved yet.')};
+addEventListener('online',()=>syncSoon());document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncSoon()});
+const online=()=>X?`<p>Saving to <b>${esc(X.repo)}</b> after every round.</p><p id="sy" class="soft" role="status"></p><div class="row"><button id="sn">Save now</button><button id="sx">Disconnect</button></div>`
+ :`<p class="soft">Saves to a private GitHub repo after every round, so losing the app doesn't lose your stats.</p><details><summary>How to set it up</summary><ol class="steps"><li>Make a <a href="https://github.com/new" target="_blank" rel="noopener">new repo</a> called last-orders-stats and set it to Private.</li><li>Make a <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained token</a>. Under Repository access, pick only that repo. Under Permissions, set Contents to Read and write.</li><li>Paste the token below. It's stored on this phone, so only do this on a phone you trust.</li></ol></details>
+ <form id="cf"><input id="cr" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="username/last-orders-stats" aria-label="GitHub repo"><input id="ck" type="password" autocomplete="off" placeholder="Paste the token" aria-label="GitHub token"><button class="go">Connect</button></form><p id="cm" role="status"></p>`;
+function wireOnline(){
+ if(X){syncLine(busy?'Saving...':'');$('sn').onclick=()=>{checked=false;sync()};$('sx').onclick=()=>{if(!confirm('Stop saving online? Your stats stay on this phone and on GitHub.'))return;X=null;clearTimeout(wait);keepX();stats()};return}
+ $('cf').onsubmit=async e=>{e.preventDefault();const say=t=>{const m=$('cm');if(m)m.textContent=t},repo=$('cr').value.trim().replace(/^(https?:\/\/)?(www\.)?github\.com\//i,'').replace(/(\.git)?\/*$/,''),key=$('ck').value.trim(),b=$('cf').querySelector('button');
+  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){say('The repo should look like username/last-orders-stats.');return}if(!/^[\w-]+$/.test(key)){say('Paste the token from GitHub.');return}
+  b.disabled=true;say('Checking...');const x={repo,key};
+  try{await checkRepo(x);X=x;checked=true;keepX();if(S.ph==='stats'){document.activeElement?.blur();stats()}sync()}catch(er){b.disabled=false;say(er instanceof Bad?er.message:'Couldn\'t reach GitHub. Check your signal and try again.')}};
 }
 
 function play(){seed=S.seed||1;[seven,centre,half,circle,crowd,slide,level,same,where,quick,split,steady,shade,beat,thirty,stack,angle,brim,fuse,brake,balloon][S.g]()}
@@ -554,7 +615,9 @@ document.addEventListener('contextmenu',e=>{if(e.target.tagName!=='INPUT')e.prev
 const boot=d=>{let o=d&&d.S;if(!o)try{o=JSON.parse(localStorage.getItem(KEY))}catch(e){}
  if(o&&Array.isArray(o.names))Object.assign(S,o);else try{S.names=[...new Set(JSON.parse(localStorage.getItem('minefield.session.v1')).players.map(p=>p.name.trim()).filter(Boolean))]}catch(e){}if(S.all){S.list=[0,1,2,3,4];S.pos=S.g}delete S.all;if(S.ph==='play')S.ph='pass';
  try{const p=JSON.parse(localStorage.getItem(PKEY));if(Array.isArray(p?.people)&&Array.isArray(p?.rounds))P=p}catch(e){}
- if(S.names.some(n=>!person(n))){S.names=[...new Set(S.names.map(addPerson))];saveP()}draw()};
+ if(S.names.some(n=>!entry(n))){S.names.forEach(n=>entry(n)||addPerson(n));keepP()}
+ try{const x=JSON.parse(localStorage.getItem(XKEY));if(x?.repo&&x.key)X=x}catch(e){}
+ draw();sync()};
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({S}));
 hot?.ready?hot.ready(boot):boot(hot?.data);
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
