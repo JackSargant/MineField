@@ -92,6 +92,7 @@ Don't reorder or remove games without handling old saves, because a saved night 
 - Works offline, with no outside requests.
 - Change the details each turn (line angle, pizza shape, glass size) so watching the last player doesn't help.
 - Don't show the score before the reveal.
+- Artwork must not give an answer away, such as a mark at half way on the glass or a straight line behind the wonky picture. The shared drawing helpers (`cup`, `wood`, `box`, `poly`, `grad`) sit just above `canvas()`.
 - Give a free retry for an accidental tap, rather than a terrible score.
 - Keep `touch-action: none` on play areas so swipes don't scroll the page.
 - British English. Short, dry wording.
