@@ -82,8 +82,10 @@ Six games change their target each round: `seven`, `centre`, `half`, `split`, `t
 - **A night** runs until 6am. Winning one needs at least three rounds.
 - **Bests and records** ignore failed goes, such as a spilled pint. If you add a game where a failed go scores under 1000, add it to `failed()`.
 - **Rounds store games by number**, so never reorder or remove games in `G`.
-- **Removing someone** hides them but keeps their results. Adding the name again brings them back.
+- **Removing or renaming someone** leaves a marker (`out`, `to`) in `P.people`, so an older copy can't undo it. Results are kept, and adding a removed name again brings them back. Use `active()` for the people to show.
 - **Backups** are a text file. Loading one merges it, so results from two phones can be combined.
+- **Saving online** is `sync()`: it fetches `stats.json` from a private GitHub repo, merges it, then saves if anything is new. It runs after each round, when the app opens and when signal returns. It refuses public repos.
+- **The GitHub key** is only in `localStorage` (`last-orders-sync-v1`), on phones that connect. Never put one in the code, as this repo is public. Any page on the same github.io address could read it, so use a key that covers only the stats repo.
 - The old games in `classic/` don't count towards stats.
 
 ### To vary a game
@@ -101,7 +103,7 @@ Don't reorder or remove games without handling old saves, because a saved night 
 ## Rules to keep
 
 - Phone first, portrait, playable with one thumb and by someone a few drinks in.
-- Works offline, with no outside requests.
+- Works offline. The only outside request is saving stats to GitHub, if it's connected.
 - **Same challenge for everyone in a round.** Details such as the line angle, pizza shape and glass size only change between rounds. Use `rnd()` for them, as it gives every player the same numbers. Keep speeds and hidden limits constant, so people can learn them.
 - Two exceptions: Quick draw's wait is different every turn, or you could time it. Where was it? mirrors the dot each turn, so it's equally hard but watching doesn't help.
 - Don't show the score before the reveal.
