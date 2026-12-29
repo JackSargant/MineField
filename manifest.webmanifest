@@ -1,14 +1,14 @@
 {
   "name": "Last Orders",
   "short_name": "Last Orders",
-  "description": "Pub drinking games for 2 to 12 players on one phone",
+  "description": "Pass-the-phone pub games. Easy to try, hard to nail.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0b0a08",
-  "theme_color": "#0b0a08",
+  "background_color": "#0d4c52",
+  "theme_color": "#0d4c52",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
