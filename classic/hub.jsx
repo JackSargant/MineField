@@ -65,6 +65,7 @@ function HubScreen({ players, onPlay, onEditGroup }) {
         <HazardStripes height={10} />
       </div>
       <div style={{ flex: 1, overflowY: 'auto', padding: '24px 22px calc(env(safe-area-inset-bottom, 0px) + 24px)' }}>
+        <a href="../" style={{ display: 'inline-block', padding: '10px 0', marginBottom: 14, color: C.hazard, fontFamily: FONT_MONO, fontSize: 14 }}>‹ Back to the new games</a>
         <h1 style={{
           fontFamily: FONT_DISPLAY, fontWeight: 900, fontSize: 76, lineHeight: 0.85, letterSpacing: -1,
           margin: 0, color: C.fg, textShadow: `4px 4px 0 ${C.danger}`,

@@ -130,10 +130,19 @@ function drawPrompt(kind, pools, seen) {
 // Keeps the roster and any game in progress across a page refresh.
 const SESSION_KEY = 'minefield.session.v1';
 
+// First visit: bring over the names already added in the new version
+function groupFromNewApp() {
+  try {
+    const names = JSON.parse(localStorage.getItem('last-orders-v1')).names.slice(0, 12);
+    if (names.length < 2) return null;
+    return { screen: 'home', players: names.map((n, i) => ({ name: n.toUpperCase(), color: PLAYER_COLORS[i], pos: 0, drinks: 0, total: 0 })) };
+  } catch (e) { return null; }
+}
+
 function loadSession() {
   try {
     const s = JSON.parse(localStorage.getItem(SESSION_KEY));
-    if (!s || !Array.isArray(s.players) || s.players.length === 0) return null;
+    if (!s || !Array.isArray(s.players) || s.players.length === 0) return groupFromNewApp();
     s.players = s.players.map(p => ({ ...p, total: p.total || 0 }));
     const playable = Array.isArray(s.board) && s.board.length > 1 && !!s.players[s.turn];
     if (s.screen === 'game' && !playable) s.screen = 'home';
