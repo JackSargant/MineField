@@ -23,7 +23,7 @@ A turn should take about ten seconds or less.
 
 ## How a night runs
 
-1. **Home:** add two or more names, then pick Random 5, Random 10, All 21 or a single game.
+1. **Home:** tap who's playing (or add someone new), then pick Random 5, Random 10, All 21 or a single game.
 2. **Pass:** "Pass the phone to Dave", then "I'm ready".
 3. **Play:** one attempt.
 4. **Locked in:** no score shown. The player can retake the turn if they slipped.
@@ -73,6 +73,18 @@ Six games change their target each round: `seven`, `centre`, `half`, `split`, `t
 - **`canvas(tip, extraHTML)`** sets up the drawing area and returns the context, its size and `at(event)` for finger positions.
 - **`loop(fn)`** runs an animation until `fn` returns `true`, and returns a cancel function.
 - **Saving:** names and the current night are kept in `localStorage` under `last-orders-v1`. A reload mid-turn goes back to the "Pass the phone" screen.
+
+- **`P`** holds the profiles and every finished round, saved under `last-orders-stats-v1`. `record()` adds a round when the last result is revealed. Nothing else is stored: `tally()` works out every stat from the rounds.
+
+### Stats
+
+- **Ranking** is the share of opponents beaten in an average round, so big groups and missed nights don't skew it. All-time places need ten rounds.
+- **A night** runs until 6am. Winning one needs at least three rounds.
+- **Bests and records** ignore failed goes, such as a spilled pint. If you add a game where a failed go scores under 1000, add it to `failed()`.
+- **Rounds store games by number**, so never reorder or remove games in `G`.
+- **Removing someone** hides them but keeps their results. Adding the name again brings them back.
+- **Backups** are a text file. Loading one merges it, so results from two phones can be combined.
+- The old games in `classic/` don't count towards stats.
 
 ### To vary a game
 
